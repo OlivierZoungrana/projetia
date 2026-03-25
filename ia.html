@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DE Pulse — Data Engineering → LinkedIn</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #060810;
+  --s1: #0d1117;
+  --s2: #161b22;
+  --s3: #21262d;
+  --border: #30363d;
+  --text: #e6edf3;
+  --muted: #7d8590;
+  --green: #3fb950;
+  --blue: #58a6ff;
+  --orange: #f78166;
+  --purple: #bc8cff;
+  --yellow: #e3b341;
+  --teal: #2dd4bf;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Syne', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+/* Grid noise texture */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(88,166,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(88,166,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none; z-index: 0;
+}
+
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(ellipse 70% 50% at 15% 10%, rgba(63,185,80,0.06) 0%, transparent 55%),
+    radial-gradient(ellipse 50% 60% at 85% 85%, rgba(88,166,255,0.07) 0%, transparent 55%);
+  pointer-events: none; z-index: 0;
+}
+
+.wrap { position: relative; z-index: 1; max-width: 1140px; margin: 0 auto; padding: 28px 20px 80px; }
+
+/* ── HEADER ── */
+.header {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  margin-bottom: 36px; gap: 16px; flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: 14px; }
+
+.brand-icon {
+  width: 46px; height: 46px;
+  background: var(--s2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+  position: relative; overflow: hidden;
+}
+
+.brand-icon::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(63,185,80,0.2), transparent);
+}
+
+.brand-title {
+  font-size: 26px; font-weight: 800; letter-spacing: -0.5px;
+  line-height: 1.1;
+}
+
+.brand-title span { color: var(--green); }
+
+.brand-sub {
+  font-size: 11px; color: var(--muted);
+  letter-spacing: 2px; text-transform: uppercase;
+  font-family: 'IBM Plex Mono', monospace;
+  margin-top: 3px;
+}
+
+.header-right { display: flex; align-items: center; gap: 10px; }
+
+.live-badge {
+  display: flex; align-items: center; gap: 7px;
+  background: rgba(63,185,80,0.1);
+  border: 1px solid rgba(63,185,80,0.25);
+  padding: 7px 14px; border-radius: 6px;
+  font-size: 11px; font-weight: 600;
+  letter-spacing: 1px; text-transform: uppercase;
+  color: var(--green); font-family: 'IBM Plex Mono', monospace;
+}
+
+.live-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--green);
+  animation: blink 2s ease-in-out infinite;
+}
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ── TOP BAR ── */
+.topbar {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 24px; flex-wrap: wrap;
+}
+
+.filter-pill {
+  padding: 7px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: none; color: var(--muted);
+  font-family: 'Syne', sans-serif;
+  font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all 0.15s;
+  letter-spacing: 0.5px;
+}
+
+.filter-pill.active {
+  background: var(--s2); color: var(--text); border-color: var(--blue);
+}
+
+.filter-pill:hover:not(.active) { color: var(--text); border-color: var(--muted); }
+
+.scan-btn {
+  margin-left: auto;
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 20px; border-radius: 6px;
+  background: var(--green); color: #060810;
+  border: none; font-family: 'Syne', sans-serif;
+  font-size: 13px; font-weight: 700;
+  cursor: pointer; transition: all 0.2s;
+  letter-spacing: 0.3px;
+}
+
+.scan-btn:hover:not(:disabled) {
+  background: #56d364;
+  box-shadow: 0 0 20px rgba(63,185,80,0.35);
+  transform: translateY(-1px);
+}
+
+.scan-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+/* ── LOADING BAR ── */
+.scan-progress {
+  display: none;
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin-bottom: 24px;
+  animation: fadeUp 0.3s ease;
+}
+
+.scan-progress.visible { display: block; }
+
+.progress-label {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 12px;
+}
+
+.progress-label span { font-size: 13px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+.progress-label strong { font-size: 13px; color: var(--green); font-family: 'IBM Plex Mono', monospace; }
+
+.progress-bar-bg {
+  height: 4px; background: var(--s3); border-radius: 2px; overflow: hidden;
+}
+
+.progress-bar-fill {
+  height: 100%; background: linear-gradient(90deg, var(--green), var(--teal));
+  border-radius: 2px;
+  transition: width 0.5s ease;
+  width: 0%;
+}
+
+.progress-steps {
+  display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap;
+}
+
+.p-step {
+  padding: 4px 12px; border-radius: 4px;
+  font-size: 10px; font-weight: 600; letter-spacing: 1px;
+  text-transform: uppercase; font-family: 'IBM Plex Mono', monospace;
+  border: 1px solid var(--border); color: var(--muted);
+  transition: all 0.3s;
+}
+
+.p-step.active { border-color: var(--green); color: var(--green); background: rgba(63,185,80,0.08); }
+.p-step.done { border-color: var(--border); color: var(--muted); text-decoration: line-through; }
+
+/* ── TREND GRID ── */
+.trend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.trend-card {
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 0.2s, transform 0.2s;
+  animation: fadeUp 0.4s ease both;
+  cursor: default;
+  display: flex; flex-direction: column;
+}
+
+.trend-card:hover { border-color: var(--blue); transform: translateY(-2px); }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.trend-card-top {
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid var(--border);
+  flex: 1;
+}
+
+.trend-meta {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.trend-cat {
+  font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+  text-transform: uppercase; font-family: 'IBM Plex Mono', monospace;
+  padding: 3px 10px; border-radius: 4px;
+}
+
+.cat-pipeline { background: rgba(88,166,255,0.12); color: var(--blue); border: 1px solid rgba(88,166,255,0.2); }
+.cat-lakehouse { background: rgba(45,212,191,0.1); color: var(--teal); border: 1px solid rgba(45,212,191,0.2); }
+.cat-streaming { background: rgba(247,129,102,0.1); color: var(--orange); border: 1px solid rgba(247,129,102,0.2); }
+.cat-ai { background: rgba(188,140,255,0.1); color: var(--purple); border: 1px solid rgba(188,140,255,0.2); }
+.cat-cloud { background: rgba(227,179,65,0.1); color: var(--yellow); border: 1px solid rgba(227,179,65,0.2); }
+.cat-governance { background: rgba(63,185,80,0.1); color: var(--green); border: 1px solid rgba(63,185,80,0.2); }
+
+.trend-heat {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 11px; color: var(--orange);
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 500;
+}
+
+.trend-title {
+  font-size: 15px; font-weight: 700; line-height: 1.4;
+  margin-bottom: 8px; letter-spacing: -0.2px;
+}
+
+.trend-summary {
+  font-size: 13px; color: var(--muted);
+  line-height: 1.65; font-family: 'Lora', serif;
+  font-style: italic;
+}
+
+.trend-tags {
+  display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px;
+}
+
+.trend-tag {
+  font-size: 10px; font-family: 'IBM Plex Mono', monospace;
+  color: var(--muted); background: var(--s2);
+  border: 1px solid var(--border); border-radius: 4px;
+  padding: 2px 8px;
+}
+
+.trend-card-actions {
+  padding: 12px 18px;
+  display: flex; gap: 8px; align-items: center;
+}
+
+.btn-gen {
+  flex: 1;
+  padding: 9px 14px;
+  background: rgba(88,166,255,0.1);
+  border: 1px solid rgba(88,166,255,0.25);
+  color: var(--blue);
+  border-radius: 6px;
+  font-family: 'Syne', sans-serif;
+  font-size: 12px; font-weight: 700;
+  cursor: pointer; transition: all 0.2s;
+  letter-spacing: 0.3px;
+}
+
+.btn-gen:hover { background: rgba(88,166,255,0.2); border-color: var(--blue); }
+.btn-gen:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.btn-copy-trend {
+  padding: 9px 12px;
+  background: var(--s2); border: 1px solid var(--border);
+  color: var(--muted); border-radius: 6px;
+  font-size: 13px; cursor: pointer; transition: all 0.15s;
+}
+
+.btn-copy-trend:hover { color: var(--text); border-color: var(--muted); }
+
+/* ── POST DRAWER ── */
+.drawer-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.75); backdrop-filter: blur(6px);
+  z-index: 100; align-items: flex-end; justify-content: center;
+}
+
+.drawer-overlay.visible { display: flex; }
+
+.drawer {
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 20px 20px 0 0;
+  width: 100%; max-width: 680px;
+  max-height: 85vh; overflow-y: auto;
+  padding: 28px 28px 36px;
+  animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.drawer-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.drawer-title {
+  font-size: 16px; font-weight: 700;
+  display: flex; align-items: center; gap: 8px;
+}
+
+.drawer-close {
+  width: 30px; height: 30px; border-radius: 6px;
+  background: var(--s2); border: 1px solid var(--border);
+  color: var(--muted); cursor: pointer; font-size: 16px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s;
+}
+
+.drawer-close:hover { color: var(--text); border-color: var(--muted); }
+
+/* Tone selector in drawer */
+.tone-row {
+  display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px;
+}
+
+.t-pill {
+  padding: 6px 14px; border-radius: 5px;
+  border: 1px solid var(--border); background: none;
+  color: var(--muted); font-family: 'Syne', sans-serif;
+  font-size: 11px; font-weight: 600; cursor: pointer;
+  transition: all 0.15s; text-transform: uppercase; letter-spacing: 0.5px;
+}
+
+.t-pill.active { background: var(--s2); border-color: var(--blue); color: var(--blue); }
+.t-pill:hover:not(.active) { color: var(--text); border-color: var(--muted); }
+
+/* Generating state */
+.gen-loading {
+  display: none;
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; padding: 40px; text-align: center;
+}
+
+.gen-loading.visible { display: flex; }
+
+.gen-spinner {
+  width: 36px; height: 36px;
+  border: 2px solid var(--border);
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.gen-label { font-size: 13px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+
+/* Post output */
+.post-out { display: none; }
+.post-out.visible { display: block; }
+
+.post-box {
+  background: var(--s2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 20px;
+  margin-bottom: 14px;
+}
+
+.post-author {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+}
+
+.post-av {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--blue), var(--purple));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; flex-shrink: 0;
+}
+
+.post-name { font-size: 13px; font-weight: 700; }
+.post-role { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+.post-text {
+  font-size: 13px; line-height: 1.75;
+  white-space: pre-wrap; outline: none;
+  color: var(--text); font-family: 'Lora', serif;
+  min-height: 80px;
+}
+
+.post-footer {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+}
+
+.post-chars {
+  font-size: 11px; color: var(--muted);
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.post-chars.warn { color: var(--orange); }
+
+.post-actions {
+  display: flex; gap: 8px; flex-wrap: wrap;
+}
+
+.btn-action {
+  padding: 8px 16px; border-radius: 6px;
+  font-family: 'Syne', sans-serif;
+  font-size: 12px; font-weight: 700;
+  cursor: pointer; transition: all 0.15s; border: 1px solid;
+  letter-spacing: 0.3px;
+}
+
+.btn-copy2 { background: var(--s1); border-color: var(--border); color: var(--muted); }
+.btn-copy2:hover { color: var(--text); border-color: var(--muted); }
+
+.btn-regen { background: rgba(88,166,255,0.1); border-color: rgba(88,166,255,0.25); color: var(--blue); }
+.btn-regen:hover { background: rgba(88,166,255,0.2); }
+
+.btn-webhook { background: rgba(63,185,80,0.1); border-color: rgba(63,185,80,0.25); color: var(--green); }
+.btn-webhook:hover { background: rgba(63,185,80,0.2); }
+
+/* Webhook config mini */
+.webhook-mini {
+  background: var(--s2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 14px 16px;
+  margin-top: 10px; display: none;
+}
+
+.webhook-mini.visible { display: block; }
+
+.webhook-mini input {
+  width: 100%; background: var(--s1); border: 1px solid var(--border);
+  border-radius: 6px; padding: 8px 12px; color: var(--text);
+  font-family: 'IBM Plex Mono', monospace; font-size: 12px; outline: none;
+  transition: border-color 0.2s; margin-bottom: 8px;
+}
+
+.webhook-mini input:focus { border-color: var(--green); }
+
+.webhook-mini-label {
+  font-size: 11px; color: var(--muted);
+  font-family: 'IBM Plex Mono', monospace; margin-bottom: 8px;
+}
+
+/* ── EMPTY STATE ── */
+.empty-state {
+  text-align: center; padding: 80px 20px;
+  color: var(--muted);
+}
+
+.empty-icon { font-size: 48px; margin-bottom: 16px; filter: grayscale(1) opacity(0.4); }
+.empty-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; color: var(--text); }
+.empty-sub { font-size: 13px; line-height: 1.7; max-width: 340px; margin: 0 auto; font-family: 'Lora', serif; }
+
+/* ── STATS BAR ── */
+.stats-bar {
+  display: flex; gap: 20px; flex-wrap: wrap;
+  margin-bottom: 24px; padding: 14px 18px;
+  background: var(--s1); border: 1px solid var(--border); border-radius: 8px;
+}
+
+.stat-item { display: flex; align-items: center; gap: 8px; }
+.stat-val { font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 500; }
+.stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: 28px; left: 50%;
+  transform: translateX(-50%) translateY(60px);
+  background: var(--s2); border: 1px solid var(--green);
+  color: var(--green); padding: 10px 22px; border-radius: 6px;
+  font-size: 12px; font-weight: 600; z-index: 300;
+  font-family: 'IBM Plex Mono', monospace;
+  transition: transform 0.25s ease; white-space: nowrap;
+}
+
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 600px) {
+  .trend-grid { grid-template-columns: 1fr; }
+  .drawer { padding: 20px 16px 28px; }
+  .stats-bar { gap: 14px; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="brand">
+      <div class="brand-icon">⚡</div>
+      <div>
+        <div class="brand-title">DE <span>Pulse</span></div>
+        <div class="brand-sub">Data Engineering → LinkedIn</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="live-badge"><div class="live-dot"></div> AI-Powered</div>
+    </div>
+  </div>
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <button class="filter-pill active" data-cat="all">Tout</button>
+    <button class="filter-pill" data-cat="pipeline">Pipelines</button>
+    <button class="filter-pill" data-cat="streaming">Streaming</button>
+    <button class="filter-pill" data-cat="lakehouse">Lakehouse</button>
+    <button class="filter-pill" data-cat="ai">AI/ML Ops</button>
+    <button class="filter-pill" data-cat="cloud">Cloud</button>
+    <button class="filter-pill" data-cat="governance">Governance</button>
+    <button class="scan-btn" id="scanBtn" onclick="scanTrends()">
+      <span id="scanIcon">⟳</span> Scanner les tendances
+    </button>
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="scan-progress" id="scanProgress">
+    <div class="progress-label">
+      <span id="progressLabel">Initialisation…</span>
+      <strong id="progressPct">0%</strong>
+    </div>
+    <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill"></div></div>
+    <div class="progress-steps">
+      <div class="p-step" id="ps1">Sources</div>
+      <div class="p-step" id="ps2">Analyse</div>
+      <div class="p-step" id="ps3">Tendances</div>
+      <div class="p-step" id="ps4">Scoring</div>
+      <div class="p-step" id="ps5">Finalisation</div>
+    </div>
+  </div>
+
+  <!-- STATS BAR (hidden until loaded) -->
+  <div class="stats-bar" id="statsBar" style="display:none">
+    <div class="stat-item">
+      <span class="stat-val" id="statCount" style="color:var(--green)">0</span>
+      <span class="stat-label">Tendances</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-val" id="statHot" style="color:var(--orange)">0</span>
+      <span class="stat-label">🔥 Hot</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-val" id="statDate" style="color:var(--muted)">—</span>
+      <span class="stat-label">Mis à jour</span>
+    </div>
+  </div>
+
+  <!-- TREND GRID -->
+  <div class="trend-grid" id="trendGrid">
+    <div class="empty-state" style="grid-column:1/-1">
+      <div class="empty-icon">📡</div>
+      <div class="empty-title">Prêt à scanner</div>
+      <div class="empty-sub">Cliquez sur <strong>"Scanner les tendances"</strong> pour détecter les sujets chauds en Data Engineering et générer vos posts LinkedIn en un clic.</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- POST DRAWER -->
+<div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer(event)">
+  <div class="drawer" id="drawer">
+    <div class="drawer-header">
+      <div class="drawer-title">
+        <span style="color:var(--blue)">✦</span>
+        <span id="drawerTrendTitle">Générer un post</span>
+      </div>
+      <button class="drawer-close" onclick="closeDrawerDirect()">✕</button>
+    </div>
+
+    <div class="tone-row">
+      <button class="t-pill active" data-tone="expert">Expert</button>
+      <button class="t-pill" data-tone="pédagogique">Pédagogique</button>
+      <button class="t-pill" data-tone="storytelling">Storytelling</button>
+      <button class="t-pill" data-tone="provocateur">Provocateur</button>
+      <button class="t-pill" data-tone="inspirant">Inspirant</button>
+    </div>
+
+    <div class="gen-loading" id="genLoading">
+      <div class="gen-spinner"></div>
+      <div class="gen-label" id="genLoadLabel">Rédaction en cours…</div>
+    </div>
+
+    <div class="post-out" id="postOut">
+      <div class="post-box">
+        <div class="post-author">
+          <div class="post-av">👤</div>
+          <div>
+            <div class="post-name">Votre nom</div>
+            <div class="post-role">Data Engineer · 1er</div>
+          </div>
+        </div>
+        <div class="post-text" id="postText" contenteditable="true"></div>
+        <div class="post-footer">
+          <div class="post-chars" id="postChars">0 / 3000</div>
+          <div class="post-actions">
+            <button class="btn-action btn-copy2" onclick="copyPost()">⧉ Copier</button>
+            <button class="btn-action btn-regen" onclick="regenPost()">↺ Autre version</button>
+            <button class="btn-action btn-webhook" onclick="toggleWebhook()">⚡ Envoyer → Make</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="webhook-mini" id="webhookMini">
+        <div class="webhook-mini-label">URL Webhook Make (enregistrée automatiquement)</div>
+        <input type="url" id="webhookInput" placeholder="https://hook.eu2.make.com/xxxxxxxxxxxx" />
+        <button class="btn-action btn-webhook" style="width:100%;justify-content:center;display:flex" onclick="sendToMake()">Envoyer ce post vers Make →</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let currentTrends = [];
+let activeTone = 'expert';
+let activeFilter = 'all';
+let currentTrendForPost = null;
+let webhookUrl = localStorage.getItem('deWebhook') || '';
+
+// Tone pills
+document.querySelectorAll('.t-pill').forEach(p => {
+  p.addEventListener('click', () => {
+    document.querySelectorAll('.t-pill').forEach(x => x.classList.remove('active'));
+    p.classList.add('active');
+    activeTone = p.dataset.tone;
+  });
+});
+
+// Filter pills
+document.querySelectorAll('.filter-pill').forEach(p => {
+  p.addEventListener('click', () => {
+    document.querySelectorAll('.filter-pill').forEach(x => x.classList.remove('active'));
+    p.classList.add('active');
+    activeFilter = p.dataset.cat;
+    renderTrends();
+  });
+});
+
+// ── SCAN TRENDS ──
+async function scanTrends() {
+  const btn = document.getElementById('scanBtn');
+  btn.disabled = true;
+  document.getElementById('scanIcon').textContent = '⏳';
+  document.getElementById('scanProgress').classList.add('visible');
+
+  const steps = ['ps1','ps2','ps3','ps4','ps5'];
+  const labels = ['Connexion aux sources…','Analyse des signaux…','Extraction des tendances…','Scoring de pertinence…','Finalisation…'];
+  const pcts = [10, 30, 55, 80, 95];
+
+  let si = 0;
+  const tick = setInterval(() => {
+    steps.forEach(s => document.getElementById(s).className = 'p-step');
+    if (si > 0) document.getElementById(steps[si-1]).classList.add('done');
+    document.getElementById(steps[si]).classList.add('active');
+    document.getElementById('progressLabel').textContent = labels[si];
+    document.getElementById('progressPct').textContent = pcts[si] + '%';
+    document.getElementById('progressFill').style.width = pcts[si] + '%';
+    si++;
+    if (si >= steps.length) clearInterval(tick);
+  }, 700);
+
+  const today = new Date().toLocaleDateString('fr-FR', {day:'numeric',month:'long',year:'numeric'});
+
+  const prompt = `Tu es un expert Data Engineering. Aujourd'hui nous sommes le ${today}.
+
+Génère 9 tendances ACTUELLES et CONCRÈTES en Data Engineering, couvrant ces catégories : pipelines, streaming, lakehouse, AI/ML Ops, cloud, governance.
+
+Pour chaque tendance, réponds en JSON strict avec ce format :
+[
+  {
+    "id": 1,
+    "title": "Titre accrocheur (max 12 mots)",
+    "summary": "Résumé en 2-3 phrases percutantes sur la tendance, ce qui change, pourquoi c'est important maintenant",
+    "category": "pipeline|streaming|lakehouse|ai|cloud|governance",
+    "heat": 3,
+    "tags": ["tag1","tag2","tag3"],
+    "angle": "Angle LinkedIn suggéré en 1 phrase"
+  }
+]
+
+Règles :
+- heat : 1 à 3 (3 = très hot/viral)
+- Tendances vraiment actuelles 2024-2025 : DuckDB, Iceberg, dbt, Spark sur Kubernetes, LakeFormation, DataOps, Flink, Polars, Apache Arrow, Data Mesh, Medallion Architecture, AI-native pipelines, vector databases pour DE, etc.
+- Mélange de sujets techniques pointus et de sujets de tendance business
+- RÉPONDS UNIQUEMENT avec le tableau JSON, sans backticks ni commentaire.`;
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        tools: [{ type: "web_search_20250305", name: "web_search" }],
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+    const data = await res.json();
+
+    // Extract text from content blocks
+    const text = data.content
+      .filter(b => b.type === 'text')
+      .map(b => b.text)
+      .join('');
+
+    clearInterval(tick);
+    document.getElementById('progressFill').style.width = '100%';
+    document.getElementById('progressPct').textContent = '100%';
+    document.getElementById('progressLabel').textContent = 'Analyse terminée ✓';
+    steps.forEach(s => { document.getElementById(s).classList.remove('active'); document.getElementById(s).classList.add('done'); });
+
+    // Parse JSON
+    const clean = text.replace(/```json|```/g, '').trim();
+    const jsonStart = clean.indexOf('[');
+    const jsonEnd = clean.lastIndexOf(']');
+    currentTrends = JSON.parse(clean.slice(jsonStart, jsonEnd + 1));
+
+    setTimeout(() => {
+      document.getElementById('scanProgress').classList.remove('visible');
+      renderTrends();
+      updateStats();
+    }, 600);
+
+  } catch(e) {
+    clearInterval(tick);
+    document.getElementById('scanProgress').classList.remove('visible');
+    showToast('❌ Erreur — réessayez');
+    console.error(e);
+  }
+
+  btn.disabled = false;
+  document.getElementById('scanIcon').textContent = '⟳';
+}
+
+// ── RENDER TRENDS ──
+function renderTrends() {
+  const grid = document.getElementById('trendGrid');
+  let filtered = activeFilter === 'all'
+    ? currentTrends
+    : currentTrends.filter(t => t.category === activeFilter);
+
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+      <div class="empty-icon">🔍</div>
+      <div class="empty-title">Aucune tendance</div>
+      <div class="empty-sub">Aucun résultat pour ce filtre. Scannez de nouveau ou changez de catégorie.</div>
+    </div>`;
+    return;
+  }
+
+  const catLabels = { pipeline:'Pipeline', streaming:'Streaming', lakehouse:'Lakehouse', ai:'AI / ML Ops', cloud:'Cloud', governance:'Governance' };
+  const heatIcons = { 1:'🌡', 2:'🔥', 3:'🔥🔥' };
+
+  grid.innerHTML = filtered.map((t, i) => `
+    <div class="trend-card" style="animation-delay:${i*0.06}s">
+      <div class="trend-card-top">
+        <div class="trend-meta">
+          <span class="trend-cat cat-${t.category}">${catLabels[t.category] || t.category}</span>
+          <span class="trend-heat">${heatIcons[t.heat] || ''} ${t.heat === 3 ? 'Trending' : t.heat === 2 ? 'Hot' : 'Rising'}</span>
+        </div>
+        <div class="trend-title">${t.title}</div>
+        <div class="trend-summary">${t.summary}</div>
+        ${t.tags ? `<div class="trend-tags">${t.tags.map(tag => `<span class="trend-tag">#${tag}</span>`).join('')}</div>` : ''}
+        ${t.angle ? `<div style="margin-top:10px;font-size:11px;color:var(--purple);font-family:'IBM Plex Mono',monospace;border-left:2px solid var(--purple);padding-left:10px">💡 ${t.angle}</div>` : ''}
+      </div>
+      <div class="trend-card-actions">
+        <button class="btn-gen" onclick="openDrawer(${t.id})">✦ Générer le post LinkedIn</button>
+        <button class="btn-copy-trend" title="Copier le résumé" onclick="copyTrend(${t.id})">⧉</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function updateStats() {
+  const hot = currentTrends.filter(t => t.heat === 3).length;
+  document.getElementById('statCount').textContent = currentTrends.length;
+  document.getElementById('statHot').textContent = hot;
+  document.getElementById('statDate').textContent = new Date().toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'});
+  document.getElementById('statsBar').style.display = 'flex';
+}
+
+// ── COPY TREND ──
+function copyTrend(id) {
+  const t = currentTrends.find(x => x.id === id);
+  if (!t) return;
+  navigator.clipboard.writeText(`${t.title}\n\n${t.summary}`);
+  showToast('✓ Résumé copié');
+}
+
+// ── DRAWER ──
+function openDrawer(id) {
+  const t = currentTrends.find(x => x.id === id);
+  if (!t) return;
+  currentTrendForPost = t;
+  document.getElementById('drawerTrendTitle').textContent = t.title;
+  document.getElementById('genLoading').classList.remove('visible');
+  document.getElementById('postOut').classList.remove('visible');
+  document.getElementById('drawerOverlay').classList.add('visible');
+  document.getElementById('webhookMini').classList.remove('visible');
+  if (webhookUrl) document.getElementById('webhookInput').value = webhookUrl;
+  generatePostForTrend(t);
+}
+
+function closeDrawer(e) {
+  if (e.target === document.getElementById('drawerOverlay')) closeDrawerDirect();
+}
+
+function closeDrawerDirect() {
+  document.getElementById('drawerOverlay').classList.remove('visible');
+}
+
+// ── GENERATE POST ──
+async function generatePostForTrend(trend) {
+  document.getElementById('genLoading').classList.add('visible');
+  document.getElementById('postOut').classList.remove('visible');
+
+  const loadLabels = ['Analyse du sujet…', 'Recherche d\'angle…', 'Rédaction…', 'Optimisation LinkedIn…'];
+  let li = 0;
+  const loadTick = setInterval(() => {
+    document.getElementById('genLoadLabel').textContent = loadLabels[li % loadLabels.length];
+    li++;
+  }, 900);
+
+  const prompt = `Tu es un Data Engineer senior et expert en personal branding LinkedIn. Rédige un post LinkedIn viral en français.
+
+Tendance : ${trend.title}
+Résumé : ${trend.summary}
+Tags de contexte : ${(trend.tags || []).join(', ')}
+Angle suggéré : ${trend.angle || ''}
+Ton : ${activeTone}
+
+CONTRAINTES STRICTES :
+- Accroche ultra-forte sur la 1ère ligne (chiffre, question ou assertion qui fait arrêter le scroll)
+- Corps structuré avec des retours à la ligne généreux (pas de murs de texte)
+- Vocabulaire technique pertinent pour un public Data Engineering (Data Engineers, Architects, Analysts)
+- 2-3 emojis max, bien placés
+- 3-5 hashtags spécialisés à la fin (#DataEngineering #dbt etc.)
+- CTA final engageant (question ouverte, invitation à commenter)
+- 200-280 mots maximum
+- Ton : ${activeTone}
+
+RÉPONDS UNIQUEMENT avec le texte du post, rien d'autre.`;
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const postText = data.content[0].text.trim();
+
+    clearInterval(loadTick);
+    document.getElementById('genLoading').classList.remove('visible');
+    document.getElementById('postText').innerText = postText;
+    document.getElementById('postOut').classList.add('visible');
+    updatePostChars();
+
+  } catch(e) {
+    clearInterval(loadTick);
+    document.getElementById('genLoading').classList.remove('visible');
+    showToast('❌ Erreur de génération');
+  }
+}
+
+function regenPost() {
+  if (currentTrendForPost) {
+    document.getElementById('webhookMini').classList.remove('visible');
+    generatePostForTrend(currentTrendForPost);
+  }
+}
+
+document.getElementById('postText').addEventListener('input', updatePostChars);
+function updatePostChars() {
+  const len = document.getElementById('postText').innerText.length;
+  const el = document.getElementById('postChars');
+  el.textContent = `${len} / 3000`;
+  el.classList.toggle('warn', len > 2700);
+}
+
+function copyPost() {
+  navigator.clipboard.writeText(document.getElementById('postText').innerText);
+  showToast('✓ Post copié !');
+}
+
+// ── WEBHOOK / MAKE ──
+function toggleWebhook() {
+  const mini = document.getElementById('webhookMini');
+  mini.classList.toggle('visible');
+  if (mini.classList.contains('visible') && webhookUrl) {
+    document.getElementById('webhookInput').value = webhookUrl;
+  }
+}
+
+async function sendToMake() {
+  const url = document.getElementById('webhookInput').value.trim();
+  if (!url) { showToast('⚠ Entrez l\'URL du webhook'); return; }
+  webhookUrl = url;
+  localStorage.setItem('deWebhook', url);
+
+  const content = document.getElementById('postText').innerText;
+  try {
+    await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        content,
+        trend: currentTrendForPost?.title,
+        category: currentTrendForPost?.category,
+        tone: activeTone,
+        timestamp: new Date().toISOString(),
+        source: 'DE Pulse'
+      })
+    });
+    showToast('✓ Envoyé à Make ! Vérifiez votre LinkedIn');
+  } catch(e) {
+    showToast('❌ Erreur — vérifiez l\'URL Make');
+  }
+}
+
+// ── TOAST ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>
